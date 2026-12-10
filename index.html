@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodeClass</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Lexend:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/codemirror.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/mode/python/python.min.js"></script>
+<style>
+:root {
+    --ink: #17223b;
+    --blue: #2f5d9f;
+    --blue-dark: #234a82;
+    --yellow: #ffd343;
+    --paper: #f3f6fa;
+    --line: #d8e0ec;
+    --muted: #5d6a82;
+    --code: #101a2e;
+    --mono: "JetBrains Mono", Consolas, monospace;
+    font-family: Lexend, "Segoe UI", Arial, sans-serif;
+    color: var(--ink);
+    background: var(--paper);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+a { color: var(--blue); text-underline-offset: 3px; text-decoration: none; }
+a:hover { text-decoration: underline; }
+h1 { font-size: 32px; line-height: 1.2; letter-spacing: -0.02em; margin: 12px 0; }
+h2 { font-size: 20px; margin: 32px 0 12px; }
+h3 { font-size: 17px; margin: 10px 0 4px; }
+p { line-height: 1.6; }
+
+header {
+    min-height: 64px;
+    background: var(--ink);
+    border-bottom: 4px solid var(--yellow);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px max(20px, calc((100% - 940px) / 2));
+}
+.brand { color: white; font: 700 20px var(--mono); }
+.brand::before { content: ">>> "; color: var(--yellow); }
+.brand:hover { text-decoration: none; }
+nav { display: flex; gap: 22px; }
+nav a { color: white; font-size: 14px; }
+
+main { max-width: 980px; min-height: 76vh; margin: 32px auto; padding: 0 20px; }
+footer { text-align: center; color: var(--muted); padding: 24px; font-size: 13px; }
+
+.hero {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    align-items: center;
+    gap: 40px;
+    background: var(--blue);
+    color: white;
+    padding: 48px;
+    border-radius: 20px;
+}
+.hero h1 { font-size: clamp(34px, 4.6vw, 46px); margin-top: 0; }
+.window { margin: 0; background: var(--code); border-radius: 12px; overflow: hidden; box-shadow: 10px 10px 0 var(--yellow); }
+.window figcaption { padding: 10px 18px; font: 13px var(--mono); color: #9fb0cf; border-bottom: 1px solid #263553; }
+.window pre { margin: 0; padding: 18px; font: 15px/1.8 var(--mono); color: #e6edfa; overflow-x: auto; }
+.window .out { border-top: 1px dashed #34466b; color: #a8f0b5; }
+.k { color: #ff9db0; } .f { color: #8cc4ff; } .n, .s { color: var(--yellow); }
+
+button, .btn {
+    display: inline-block;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 11px 18px;
+    background: var(--blue);
+    color: white;
+    font-size: 14px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+}
+button:hover, .btn:hover { background: var(--blue-dark); text-decoration: none; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+.secondary { background: white; color: var(--ink); border-color: var(--line); }
+.secondary:hover { background: #e7eef9; }
+.accent { background: var(--yellow); color: var(--ink); }
+.accent:hover { background: #f2c21b; }
+.ghost { border-color: #ffffff80; background: transparent; }
+.ghost:hover { background: #ffffff1f; }
+.small { padding: 7px 12px; font-size: 13px; }
+.actions, .editor-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 20px 0; }
+
+.panel { background: white; border: 1px solid var(--line); border-radius: 14px; padding: 28px; margin: 20px 0; }
+.narrow { max-width: 440px; margin: 40px auto; }
+.narrow button { width: 100%; margin-top: 6px; }
+
+.item {
+    background: white;
+    border: 1px solid var(--line);
+    border-left: 5px solid var(--blue);
+    border-radius: 10px;
+    padding: 18px 20px;
+    margin: 12px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+}
+.item.test { border-left-color: var(--yellow); }
+.item > div:first-child { min-width: 0; }
+.item p { margin: 4px 0; }
+.item .actions { margin: 0; }
+.right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; white-space: nowrap; color: var(--muted); font-size: 13px; }
+
+.topline { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.stats { display: flex; gap: 40px; margin: 12px 0 8px; }
+.stat { display: flex; align-items: baseline; gap: 8px; }
+.stat b { font-size: 28px; color: var(--blue); }
+.stat span { color: var(--muted); font-size: 14px; }
+
+.pill { display: inline-block; background: #e5edf9; color: var(--blue-dark); padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; }
+.test .pill:first-child { background: #fff1bd; color: #654d00; }
+.pill.off, .test .pill.off { background: #e6e8ee; color: #4f596c; }
+.pill.missing, .test .pill.missing { background: #fde4e4; color: #9c1f1f; }
+
+label { display: block; font-size: 14px; font-weight: 600; margin: 16px 0; }
+input, textarea, select { display: block; width: 100%; padding: 11px 12px; margin-top: 6px; border: 1px solid #c5cfdf; border-radius: 8px; font: inherit; font-weight: 400; background: white; color: var(--ink); }
+input:focus, textarea:focus, select:focus { outline: 3px solid #9dbcf0; border-color: var(--blue); }
+textarea { resize: vertical; line-height: 1.5; }
+#pythonCode { font-family: var(--mono); font-size: 14px; }
+
+.CodeMirror { height: 350px; border: 1px solid #c5cfdf; border-radius: 10px; font-family: var(--mono); font-size: 14px; margin: 12px 0; }
+#output, pre.code { background: var(--code); color: #a8f0b5; border-radius: 10px; padding: 18px; min-height: 100px; white-space: pre-wrap; overflow-x: auto; font: 13px/1.6 var(--mono); }
+pre.code { color: #e6edfa; }
+
+fieldset, .question { border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 16px 0; }
+legend { font-weight: 600; padding: 0 8px; }
+.choice { font-weight: 400; display: flex; gap: 10px; align-items: center; }
+.choice input { width: auto; margin: 0; }
+
+.notice { background: #e8f6ec; border: 1px solid #bfe2c8; color: #1e5530; border-radius: 10px; padding: 4px 16px; margin: 16px 0; }
+div.notice > b { display: inline-block; margin: 10px 0; }
+.notice.warn { background: #fdecec; border-color: #f4c7c7; color: #8a2222; }
+.empty { border: 1px dashed #b7c3d8; padding: 28px; border-radius: 10px; color: var(--muted); }
+.muted { color: var(--muted); font-size: 14px; }
+.text { white-space: pre-wrap; }
+
+button:focus-visible, a:focus-visible { outline: 3px solid #e0a800; outline-offset: 3px; }
+
+@media (max-width: 700px) {
+    main { margin: 20px auto; padding: 0 16px; }
+    .hero { grid-template-columns: minmax(0, 1fr); padding: 28px 22px; gap: 20px; }
+    .panel { padding: 20px; }
+    .item { flex-direction: column; align-items: stretch; }
+    .right { align-items: flex-start; }
+    .editor-actions button { width: 100%; }
+}
+
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="#/">CodeClass</a>
+  <nav id="nav" hidden><a href="#/dashboard">Dashboard</a><a href="#/logout">Log out</a></nav>
+</header>
+<main><div id="flash" role="status"></div><div id="view"></div></main>
+<footer>CodeClass: learn Python, one program at a time</footer>
+<script>
+const view = document.getElementById("view");
+const flash = document.getElementById("flash");
+let user = null, editor = null, runner = null, pending = "";
+
+// Paste your Cloudflare Worker address here (no slash at the end)
+const API_URL = "https://codeclass.minecraftmobileexplorer.workers.dev";
+
+let session = "";
+try { session = localStorage.getItem("session") || ""; } catch {}
+function keepSession(value) {
+  session = value;
+  try { localStorage.setItem("session", value); } catch {}
+}
+
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const say = (text, bad) => { flash.innerHTML = text ? `<div class="notice ${bad ? "warn" : ""}"><p>${esc(text)}</p></div>` : ""; if (text) scrollTo(0, 0); };
+const go = (hash) => { if (location.hash === hash) render(); else location.hash = hash; };
+
+async function api(path, body) {
+  const headers = {};
+  if (session) headers.Authorization = "Bearer " + session;
+  if (body) headers["Content-Type"] = "application/json";
+  const res = await fetch(API_URL + "/api/" + path, body ? { method: "POST", headers, body: JSON.stringify(body) } : { headers })
+    .catch(() => { throw new Error("Couldn't reach the server. Check API_URL in index.html."); });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Couldn't reach the server (" + res.status + ").");
+  return data;
+}
+
+// Stretch the password in the browser so the server stays within Cloudflare's CPU limit
+async function passwordKey(username, password) {
+  const enc = new TextEncoder();
+  const base = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", iterations: 310000,
+    salt: enc.encode("codeclass:" + username.trim().toLowerCase()) }, base, 256);
+  return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+const markPill = (mark) => mark === "exempt" ? '<span class="pill">EXT</span>' : mark === "missing" ? '<span class="pill missing">Missing</span>' : "";
+const kindName = (k) => k === "test" ? "Test" : "Assignment";
+const due = (a) => a.due_date ? `<p class="muted">Due: ${esc(a.due_date)}</p>` : "";
+const form = (handler) => view.querySelector("form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = event.submitter; if (button) button.disabled = true;
+  try { say(""); await handler(event.target, button); }
+  catch (e) { say(e.message, true); }
+  finally { if (button) button.disabled = false; }
+});
+
+const pages = {
+  "": async () => {
+    if (user) return go("#/dashboard");
+    view.innerHTML = `<section class="hero"><div><h1>Write Python.<br>Run it right here.</h1>
+      <p>Do your assignments in the browser, take tests, and see your teacher's feedback.</p>
+      <div class="actions"><a class="btn accent" href="#/signup">Create account</a><a class="btn ghost" href="#/login">Log in</a></div></div>
+      <figure class="window" aria-label="Example Python program and its output"><figcaption>hello.py</figcaption>
+<pre><span class="k">for</span> i <span class="k">in</span> <span class="f">range</span>(<span class="n">1</span>, <span class="n">4</span>):
+    <span class="f">print</span>(<span class="s">"Lap"</span>, i)</pre><pre class="out">Lap 1
+Lap 2
+Lap 3</pre></figure></section>`;
+  },
+  login: async () => authPage(false),
+  signup: async () => authPage(true),
+  logout: async () => { await api("logout", {}); keepSession(""); user = null; go("#/"); },
+
+  dashboard: async () => {
+    const d = await api("dashboard");
+    const teacher = user.role === "teacher";
+    const cards = d.assignments.map((a) => {
+      let status = "";
+      if (!teacher) {
+        if (a.mark) status = `<p>${markPill(a.mark)}</p>`;
+        else if (a.grade !== null) status = `<p><b>Teacher grade: ${a.grade}/100</b> ${esc(a.feedback)}</p>`;
+        else if (a.score !== null) status = `<p><b>Test score: ${a.score}/${a.total}</b></p>`;
+        else if (a.submitted) status = `<p class="muted">Code submitted</p>`;
+      }
+      return `<article class="item ${a.kind}"><div><span class="pill">${kindName(a.kind)}</span>${teacher && a.hidden ? ' <span class="pill off">Hidden</span>' : ""}
+        <h3>${esc(a.title)}</h3><p class="muted text">${esc(a.instructions)}</p>${due(a)}${status}</div>
+        <div class="right">${teacher ? `<span>${a.submissions} submissions</span><a href="#/assignment/${a.id}">Preview</a>
+          <a href="#/students/${a.id}">Students / EXT / Missing</a><button class="secondary small" data-hide="${a.id}">${a.hidden ? "Unhide" : "Hide"}</button>`
+          : `<a class="btn small" href="#/assignment/${a.id}">Open</a>`}</div></article>`;
+    }).join("");
+    view.innerHTML = `<div class="topline"><h1>Welcome, ${esc(user.username)}</h1><span class="pill">${teacher ? "Teacher" : "Student"}</span></div>
+      ${teacher ? `<div class="stats"><div class="stat"><b>${d.students}</b><span>Students</span></div><div class="stat"><b>${d.assignments.length}</b><span>Class activities</span></div></div>
+      <div class="actions"><a class="btn" href="#/create">Create assignment or test</a><a class="btn secondary" href="#/submissions">Review submissions</a></div>` : ""}
+      <h2>Class activities</h2>${cards || `<p class="empty">${teacher ? "No activities yet. Create your first one." : "Your teacher hasn't posted anything yet."}</p>`}`;
+    view.querySelectorAll("[data-hide]").forEach((b) => b.onclick = async () => {
+      try { await api(`assignment/${b.dataset.hide}/hide`, {}); render(); } catch (e) { say(e.message, true); }
+    });
+  },
+
+  create: async () => {
+    const question = () => `<div class="question"><label>Question<input class="q-prompt"></label>
+      <label>Choices, separated by |<input class="q-choices" placeholder="Displays text | Deletes a file"></label>
+      <label>Correct choice number (1 is the first)<input class="q-answer" type="number" min="1" value="1"></label></div>`;
+    view.innerHTML = `<section class="panel"><h1>Create class activity</h1><form>
+      <label>Title<input name="title" required placeholder="e.g. Python loops"></label>
+      <label>Type<select name="kind"><option value="assignment">Coding assignment</option><option value="test">Multiple-choice test</option></select></label>
+      <label>Instructions<textarea name="instructions" rows="4" required></textarea></label>
+      <label>Due date (optional)<input type="date" name="due_date"></label>
+      <div id="quiz" hidden><h2>Test questions</h2><div id="questions">${question()}</div><button type="button" class="secondary" id="add">Add question</button></div>
+      <div class="actions"><button>Publish activity</button></div></form></section>`;
+    view.querySelector("[name=kind]").onchange = (e) => document.getElementById("quiz").hidden = e.target.value !== "test";
+    document.getElementById("add").onclick = () => document.getElementById("questions").insertAdjacentHTML("beforeend", question());
+    form(async (f) => {
+      const questions = [...f.querySelectorAll(".question")].map((el) => ({ prompt: el.querySelector(".q-prompt").value,
+        choices: el.querySelector(".q-choices").value, answer: el.querySelector(".q-answer").value }));
+      await api("create", { ...Object.fromEntries(new FormData(f)), questions });
+      pending = "Activity published."; go("#/dashboard");
+    });
+  },
+
+  students: async (id) => {
+    const d = await api(`assignment/${id}/students`);
+    view.innerHTML = `<p><a href="#/dashboard">Back to dashboard</a></p><h1>${esc(d.assignment.title)}</h1>` + (d.students.map((s) => `
+      <article class="item"><div><h3>${esc(s.username)}</h3>${markPill(s.mark) || `<span class="muted">${s.grade !== null ? `Grade: ${s.grade}/100`
+        : s.score !== null ? `Test score: ${s.score}/${s.total}` : s.submitted ? "Submitted, not graded" : "Not submitted"}</span>`}</div>
+        <div class="actions">${[["exempt", "EXT"], ["missing", "Missing"], ["clear", "Clear"]].map(([v, n]) =>
+          `<button class="secondary small" data-student="${s.id}" data-mark="${v}">${n}</button>`).join("")}</div></article>`).join("")
+      || '<p class="empty">No students have signed up yet.</p>');
+    view.querySelectorAll("[data-mark]").forEach((b) => b.onclick = async () => {
+      try { await api(`assignment/${id}/mark`, { student: b.dataset.student, mark: b.dataset.mark }); render(); } catch (e) { say(e.message, true); }
+    });
+  },
+
+  submissions: async () => {
+    const { rows } = await api("submissions");
+    view.innerHTML = `<p><a href="#/dashboard">Back to dashboard</a></p><h1>Student submissions</h1>` + (rows.map((s) => `
+      <section class="panel"><div class="topline"><div><span class="pill">${esc(s.title)}</span><h2>${esc(s.username)}</h2></div>
+      ${markPill(s.mark) || `<span class="muted">${s.grade !== null ? "Graded" : "Submitted"}</span>`}</div><pre class="code">${esc(s.code)}</pre>
+      <form data-id="${s.id}"><label>Grade (0 to 100)<input type="number" name="grade" min="0" max="100" step="0.5" value="${s.grade ?? ""}" required></label>
+      <label>Feedback<textarea name="feedback" rows="3">${esc(s.feedback)}</textarea></label><button>Save grade and feedback</button></form></section>`).join("")
+      || '<p class="empty">No student submissions yet.</p>');
+    view.querySelectorAll("form").forEach((f) => f.onsubmit = async (e) => {
+      e.preventDefault();
+      try { await api("grade", { id: f.dataset.id, ...Object.fromEntries(new FormData(f)) }); pending = "Grade saved."; render(); }
+      catch (err) { say(err.message, true); }
+    });
+  },
+
+  assignment: async (id) => {
+    const d = await api(`assignment/${id}`), a = d.assignment, student = user.role === "student";
+    const banner = d.mark === "exempt" ? '<div class="notice"><p><b>EXT</b>: you are exempt from this.</p></div>'
+      : d.mark === "missing" ? '<div class="notice warn"><p><b>Missing</b>: your teacher marked this as missing.</p></div>' : "";
+    const top = `<span class="pill">${kindName(a.kind)}</span><h1>${esc(a.title)}</h1><p class="text">${esc(a.instructions)}</p>${due(a)}${banner}`;
+    if (a.kind === "test") {
+      view.innerHTML = `<section class="panel">${top}${d.score ? `<div class="notice"><p><b>Your score: ${d.score.score} / ${d.score.total}</b></p></div>` : ""}
+        <form>${d.questions.map((q, i) => `<fieldset><legend>${i + 1}. ${esc(q.prompt)}</legend>${q.choices.map((c, n) =>
+          `<label class="choice"><input type="radio" name="${q.id}" value="${n}" required> ${esc(c)}</label>`).join("")}</fieldset>`).join("")}
+        ${student ? "<button>Submit test</button>" : '<p class="muted">Teacher preview.</p>'}</form></section>`;
+      form(async (f) => {
+        if (!student) return;
+        const r = await api(`assignment/${id}/submit`, { answers: Object.fromEntries(new FormData(f)) });
+        pending = `Test submitted. Score: ${r.score}/${r.total}.`; go("#/dashboard");
+      });
+      return;
+    }
+    const s = d.submission;
+    view.innerHTML = `<section class="panel">${top}<form>
+      <label for="code">Your Python code</label><textarea id="code" rows="15" spellcheck="false">${esc(s ? s.code : "print('Hello, CodeClass!')")}</textarea>
+      <div class="editor-actions"><button type="button" id="run">Run Python</button>${student ? '<button class="secondary">Submit assignment</button>' : ""}</div>
+      <h3>Output</h3><pre id="output">Your output will appear here.</pre><p class="muted">Your code runs in your browser, not on the server.</p></form>
+      ${s && s.grade !== null && !d.mark ? `<div class="notice"><p><b>Grade: ${s.grade}/100</b><br>${esc(s.feedback)}</p></div>` : ""}</section>`;
+    const area = document.getElementById("code");
+    editor = window.CodeMirror ? CodeMirror.fromTextArea(area, { mode: "python", lineNumbers: true, indentUnit: 4, lineWrapping: true }) : null;
+    const getCode = () => editor ? editor.getValue() : area.value;
+    document.getElementById("run").onclick = () => run(getCode());
+    form(async () => {
+      if (!student) return;
+      await api(`assignment/${id}/submit`, { code: getCode() });
+      pending = "Code submitted to your teacher."; go("#/dashboard");
+    });
+  },
+};
+
+function authPage(signup) {
+  if (user) return go("#/dashboard");
+  view.innerHTML = `<section class="panel narrow"><h1>${signup ? "Create an account" : "Welcome back"}</h1><form>
+    <label>Username<input name="username" required minlength="3" maxlength="30" autocomplete="username"></label>
+    <label>Password<input name="password" type="password" required ${signup ? 'minlength="8" autocomplete="new-password"' : 'autocomplete="current-password"'}></label>
+    ${signup ? '<label>Teacher code (students leave this empty)<input name="code" type="password" autocomplete="off"></label>' : ""}
+    <button>${signup ? "Create account" : "Log in"}</button></form>
+    <p>${signup ? 'Already registered? <a href="#/login">Log in</a>' : 'New here? <a href="#/signup">Create an account</a>'}</p></section>`;
+  form(async (f) => {
+    const { username, password, code } = Object.fromEntries(new FormData(f));
+    const result = await api(signup ? "signup" : "login", { username, code, key: await passwordKey(username, password) });
+    keepSession(result.token); user = result.user;
+    go("#/dashboard");
+  });
+}
+
+// Run student code in a separate worker so an endless loop can be stopped
+const WORKER = `
+importScripts("https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js");
+let py;
+loadPyodide().then((p) => {
+  py = p;
+  const send = (text) => postMessage({ type: "output", text: text + "\\n" });
+  py.setStdout({ batched: send }); py.setStderr({ batched: send });
+  postMessage({ type: "ready" });
+}).catch((e) => postMessage({ type: "error", text: String(e) }));
+onmessage = async (e) => {
+  try { await py.runPythonAsync(e.data); postMessage({ type: "done" }); }
+  catch (err) { postMessage({ type: "error", text: String(err) }); }
+};`;
+
+function stopRunner() { if (runner) { clearTimeout(runner.timer); runner.worker.terminate(); runner = null; } }
+
+function run(code) {
+  stopRunner();
+  const output = document.getElementById("output"), button = document.getElementById("run");
+  const url = URL.createObjectURL(new Blob([WORKER], { type: "text/javascript" }));
+  const current = runner = { worker: new Worker(url) };
+  output.textContent = "Starting Python..."; button.disabled = true;
+  const finish = (text) => { stopRunner(); URL.revokeObjectURL(url); button.disabled = false; output.textContent = text; };
+  current.worker.onerror = () => finish("Could not start Python. Check your internet connection.");
+  current.worker.onmessage = ({ data }) => {
+    if (data.type === "ready") {
+      output.textContent = "";
+      current.timer = setTimeout(() => finish("Execution timed out. Check for an endless loop."), 5000);
+      current.worker.postMessage(code);
+    } else if (data.type === "output") output.textContent += data.text;
+    else if (data.type === "error") finish(output.textContent + "Python error:\n" + data.text);
+    else finish(output.textContent || "Program finished with no output.");
+  };
+}
+
+let turn = 0;
+async function render() {
+  const mine = ++turn;
+  stopRunner(); editor = null;
+  say(pending); pending = "";
+  const [name = "", id] = location.hash.replace(/^#\/?/, "").split("/");
+  try {
+    user = (await api("me")).user;
+    if (mine !== turn) return;
+    document.getElementById("nav").hidden = !user;
+    if (!user && !["", "login", "signup"].includes(name)) return go("#/login");
+    await (pages[name] || pages[""])(id);
+    document.getElementById("nav").hidden = !user;
+  } catch (e) { say(e.message, true); view.innerHTML = '<p><a href="#/dashboard">Back to dashboard</a></p>'; }
+}
+addEventListener("hashchange", render);
+render();
+</script>
+</body>
+</html>
