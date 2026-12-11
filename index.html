@@ -125,6 +125,11 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .test .pill:first-child { background: #fff1bd; color: #654d00; }
 .pill.off, .test .pill.off { background: #e6e8ee; color: #4f596c; }
 .pill.missing, .test .pill.missing { background: #fde4e4; color: #9c1f1f; }
+.pill.graded, .test .pill.graded { background: #dff3e4; color: #1e5530; }
+.pill.ungraded, .test .pill.ungraded { background: #fff1bd; color: #654d00; }
+
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
+.tabs .on { background: var(--ink); color: white; }
 
 label { display: block; font-size: 14px; font-weight: 600; margin: 16px 0; }
 input, textarea, select { display: block; width: 100%; padding: 11px 12px; margin-top: 6px; border: 1px solid #c5cfdf; border-radius: 8px; font: inherit; font-weight: 400; background: white; color: var(--ink); }
@@ -159,12 +164,19 @@ button:focus-visible, a:focus-visible { outline: 3px solid #e0a800; outline-offs
     .editor-actions button { width: 100%; }
 }
 
+[hidden] { display: none !important; }
+.stack { display: block; }
+.stack .topline { flex-wrap: wrap; }
+details { margin-top: 10px; }
+summary { cursor: pointer; color: var(--blue); font-size: 14px; }
+.names { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.names label { margin: 6px 0; }
 </style>
 </head>
 <body>
 <header>
   <a class="brand" href="#/">CodeClass</a>
-  <nav id="nav" hidden><a href="#/dashboard">Dashboard</a><a href="#/logout">Log out</a></nav>
+  <nav id="nav" hidden><a href="#/dashboard">Dashboard</a><a href="#/people" id="people" hidden>Students</a><a href="#/logout">Log out</a></nav>
 </header>
 <main><div id="flash" role="status"></div><div id="view"></div></main>
 <footer>CodeClass: learn Python, one program at a time</footer>
@@ -218,6 +230,40 @@ const form = (handler) => view.querySelector("form").addEventListener("submit", 
   finally { if (button) button.disabled = false; }
 });
 
+// "Who gets this?" picker
+const picker = (students, chosen) => `<fieldset><legend>Who gets this?</legend>
+  <label class="choice"><input type="radio" name="audience" value="everyone" ${chosen.length ? "" : "checked"}> Everyone, including new students</label>
+  <label class="choice"><input type="radio" name="audience" value="selected" ${chosen.length ? "checked" : ""}> Only the students I pick</label>
+  <div class="names" ${chosen.length ? "" : "hidden"}>${students.map((s) => `<label class="choice"><input type="checkbox" name="student" value="${s.id}"
+    ${chosen.includes(s.id) ? "checked" : ""}> ${esc(s.username)}</label>`).join("") || '<p class="muted">No students have signed up yet.</p>'}</div></fieldset>`;
+const watchPicker = () => view.querySelectorAll("[name=audience]").forEach((r) =>
+  r.onchange = () => view.querySelector(".names").hidden = r.value !== "selected");
+const picked = (f) => ({ audience: new FormData(f).get("audience"), students: new FormData(f).getAll("student") });
+
+// One student's work on one activity, with grading and EXT / Missing
+const statusText = (w) => w.mark ? markPill(w.mark)
+  : w.grade != null ? `<span class="pill graded">Graded ${w.grade}/100</span>`
+  : w.score != null ? `<span class="pill graded">Test ${w.score}/${w.total}</span>`
+  : w.submission_id ? '<span class="pill ungraded">Not graded</span>'
+  : '<span class="muted">Not submitted</span>';
+const workRow = (title, w, aid, sid) => `<article class="item stack"><div class="topline"><div><h3>${title}</h3>${statusText(w)}</div>
+  <div class="actions">${[["exempt", "EXT"], ["missing", "Missing"], ["clear", "Clear"]].map(([v, n]) =>
+    `<button class="secondary small" data-aid="${aid}" data-student="${sid}" data-mark="${v}">${n}</button>`).join("")}</div></div>
+  ${w.submission_id ? `<details><summary>View code and grade</summary><pre class="code">${esc(w.code)}</pre>
+    <form data-id="${w.submission_id}"><label>Grade (0 to 100)<input type="number" name="grade" min="0" max="100" step="0.5" value="${w.grade ?? ""}" required></label>
+    <label>Feedback<textarea name="feedback" rows="3">${esc(w.feedback)}</textarea></label><button>Save grade and feedback</button></form></details>` : ""}</article>`;
+function watchWork() {
+  view.querySelectorAll("[data-mark]").forEach((b) => b.onclick = async () => {
+    try { await api(`assignment/${b.dataset.aid}/mark`, { student: b.dataset.student, mark: b.dataset.mark }); render(); }
+    catch (e) { say(e.message, true); }
+  });
+  view.querySelectorAll("form[data-id]").forEach((f) => f.onsubmit = async (e) => {
+    e.preventDefault();
+    try { await api("grade", { id: f.dataset.id, ...Object.fromEntries(new FormData(f)) }); pending = "Grade saved."; render(); }
+    catch (err) { say(err.message, true); }
+  });
+}
+
 const pages = {
   "": async () => {
     if (user) return go("#/dashboard");
@@ -243,12 +289,12 @@ Lap 3</pre></figure></section>`;
         if (a.mark) status = `<p>${markPill(a.mark)}</p>`;
         else if (a.grade !== null) status = `<p><b>Teacher grade: ${a.grade}/100</b> ${esc(a.feedback)}</p>`;
         else if (a.score !== null) status = `<p><b>Test score: ${a.score}/${a.total}</b></p>`;
-        else if (a.submitted) status = `<p class="muted">Code submitted</p>`;
+        else if (a.submitted) status = `<p class="muted">Submitted, waiting for a grade</p>`;
       }
       return `<article class="item ${a.kind}"><div><span class="pill">${kindName(a.kind)}</span>${teacher && a.hidden ? ' <span class="pill off">Hidden</span>' : ""}
         <h3>${esc(a.title)}</h3><p class="muted text">${esc(a.instructions)}</p>${due(a)}${status}</div>
-        <div class="right">${teacher ? `<span>${a.submissions} submissions</span><a href="#/assignment/${a.id}">Preview</a>
-          <a href="#/students/${a.id}">Students / EXT / Missing</a><button class="secondary small" data-hide="${a.id}">${a.hidden ? "Unhide" : "Hide"}</button>`
+        <div class="right">${teacher ? `<span>${a.assigned ? `Assigned to ${a.assigned}` : "Everyone"}</span><span>${a.submissions} submissions</span>${a.kind === "assignment" && a.ungraded ? `<span class="pill ungraded">${a.ungraded} to grade</span>` : ""}<a href="#/assignment/${a.id}">Preview</a>
+          <a href="#/activity/${a.id}">View students</a><button class="secondary small" data-hide="${a.id}">${a.hidden ? "Unhide" : "Hide"}</button>`
           : `<a class="btn small" href="#/assignment/${a.id}">Open</a>`}</div></article>`;
     }).join("");
     view.innerHTML = `<div class="topline"><h1>Welcome, ${esc(user.username)}</h1><span class="pill">${teacher ? "Teacher" : "Student"}</span></div>
@@ -261,6 +307,7 @@ Lap 3</pre></figure></section>`;
   },
 
   create: async () => {
+    const { students } = await api("students");
     const question = () => `<div class="question"><label>Question<input class="q-prompt"></label>
       <label>Choices, separated by |<input class="q-choices" placeholder="Displays text | Deletes a file"></label>
       <label>Correct choice number (1 is the first)<input class="q-answer" type="number" min="1" value="1"></label></div>`;
@@ -269,44 +316,88 @@ Lap 3</pre></figure></section>`;
       <label>Type<select name="kind"><option value="assignment">Coding assignment</option><option value="test">Multiple-choice test</option></select></label>
       <label>Instructions<textarea name="instructions" rows="4" required></textarea></label>
       <label>Due date (optional)<input type="date" name="due_date"></label>
+      ${picker(students, [])}
       <div id="quiz" hidden><h2>Test questions</h2><div id="questions">${question()}</div><button type="button" class="secondary" id="add">Add question</button></div>
       <div class="actions"><button>Publish activity</button></div></form></section>`;
     view.querySelector("[name=kind]").onchange = (e) => document.getElementById("quiz").hidden = e.target.value !== "test";
     document.getElementById("add").onclick = () => document.getElementById("questions").insertAdjacentHTML("beforeend", question());
+    watchPicker();
     form(async (f) => {
       const questions = [...f.querySelectorAll(".question")].map((el) => ({ prompt: el.querySelector(".q-prompt").value,
         choices: el.querySelector(".q-choices").value, answer: el.querySelector(".q-answer").value }));
-      await api("create", { ...Object.fromEntries(new FormData(f)), questions });
+      await api("create", { ...Object.fromEntries(new FormData(f)), ...picked(f), questions });
       pending = "Activity published."; go("#/dashboard");
     });
   },
 
-  students: async (id) => {
-    const d = await api(`assignment/${id}/students`);
-    view.innerHTML = `<p><a href="#/dashboard">Back to dashboard</a></p><h1>${esc(d.assignment.title)}</h1>` + (d.students.map((s) => `
-      <article class="item"><div><h3>${esc(s.username)}</h3>${markPill(s.mark) || `<span class="muted">${s.grade !== null ? `Grade: ${s.grade}/100`
-        : s.score !== null ? `Test score: ${s.score}/${s.total}` : s.submitted ? "Submitted, not graded" : "Not submitted"}</span>`}</div>
-        <div class="actions">${[["exempt", "EXT"], ["missing", "Missing"], ["clear", "Clear"]].map(([v, n]) =>
-          `<button class="secondary small" data-student="${s.id}" data-mark="${v}">${n}</button>`).join("")}</div></article>`).join("")
-      || '<p class="empty">No students have signed up yet.</p>');
-    view.querySelectorAll("[data-mark]").forEach((b) => b.onclick = async () => {
-      try { await api(`assignment/${id}/mark`, { student: b.dataset.student, mark: b.dataset.mark }); render(); } catch (e) { say(e.message, true); }
-    });
+  activity: async (id) => {
+    const d = await api(`assignment/${id}/students`), a = d.assignment;
+    view.innerHTML = `<p><a href="#/dashboard">Back to dashboard</a></p><span class="pill">${kindName(a.kind)}</span>${a.hidden ? ' <span class="pill off">Hidden</span>' : ""}
+      <h1>${esc(a.title)}</h1><p class="text">${esc(a.instructions)}</p>${due(a)}
+      <section class="panel"><form id="assign">${picker(d.everyone, d.assigned)}<button>Save who gets this</button></form></section>
+      <h2>Students on this activity</h2><div id="count" class="muted"></div>
+      <div class="tabs" id="tabs"></div><div id="list"></div>`;
+    const stateOf = (s) => s.mark ? "marked" : s.grade != null || s.score != null ? "graded" : s.submission_id ? "ungraded" : "none";
+    let filter = "all";
+    const drawList = () => {
+      const n = (f) => d.students.filter((s) => stateOf(s) === f).length;
+      document.getElementById("count").textContent =
+        `${n("graded")} graded · ${n("ungraded")} not graded · ${n("none")} not submitted · ${n("marked")} EXT/Missing`;
+      document.getElementById("tabs").innerHTML = [["all", "All"], ["ungraded", "Not graded"], ["graded", "Graded"], ["none", "Not submitted"]]
+        .map(([f, name]) => `<button class="secondary small ${filter === f ? "on" : ""}" data-f="${f}">${name}</button>`).join("");
+      document.getElementById("list").innerHTML = d.students.filter((s) => filter === "all" || stateOf(s) === filter)
+        .map((s) => workRow(`<a href="#/student/${s.id}">${esc(s.username)}</a>`, s, a.id, s.id)).join("")
+        || '<p class="empty">Nobody here.</p>';
+      document.querySelectorAll("[data-f]").forEach((b) => b.onclick = () => { filter = b.dataset.f; drawList(); });
+      watchWork();
+    };
+    drawList();
+    watchPicker();
+    document.getElementById("assign").onsubmit = async (e) => {
+      e.preventDefault();
+      try { await api(`assignment/${id}/assign`, picked(e.target)); pending = "Saved."; render(); }
+      catch (err) { say(err.message, true); }
+    };
+  },
+
+  people: async () => {
+    const { students } = await api("students");
+    view.innerHTML = "<h1>Students</h1>" + (students.map((s) => `<article class="item"><h3>${esc(s.username)}</h3>
+      <a class="btn small" href="#/student/${s.id}">View work</a></article>`).join("") || '<p class="empty">No students have signed up yet.</p>');
+  },
+
+  student: async (id) => {
+    const d = await api(`student/${id}`);
+    view.innerHTML = `<p><a href="#/people">Back to students</a></p><h1>${esc(d.student.username)}</h1>` + (d.work.map((w) =>
+      workRow(`<a href="#/activity/${w.id}">${esc(w.title)}</a>${w.hidden ? ' <span class="pill off">Hidden</span>' : ""}`, w, w.id, d.student.id)).join("")
+      || '<p class="empty">This student has no activities yet.</p>');
+    watchWork();
   },
 
   submissions: async () => {
     const { rows } = await api("submissions");
-    view.innerHTML = `<p><a href="#/dashboard">Back to dashboard</a></p><h1>Student submissions</h1>` + (rows.map((s) => `
-      <section class="panel"><div class="topline"><div><span class="pill">${esc(s.title)}</span><h2>${esc(s.username)}</h2></div>
-      ${markPill(s.mark) || `<span class="muted">${s.grade !== null ? "Graded" : "Submitted"}</span>`}</div><pre class="code">${esc(s.code)}</pre>
-      <form data-id="${s.id}"><label>Grade (0 to 100)<input type="number" name="grade" min="0" max="100" step="0.5" value="${s.grade ?? ""}" required></label>
-      <label>Feedback<textarea name="feedback" rows="3">${esc(s.feedback)}</textarea></label><button>Save grade and feedback</button></form></section>`).join("")
-      || '<p class="empty">No student submissions yet.</p>');
-    view.querySelectorAll("form").forEach((f) => f.onsubmit = async (e) => {
-      e.preventDefault();
-      try { await api("grade", { id: f.dataset.id, ...Object.fromEntries(new FormData(f)) }); pending = "Grade saved."; render(); }
-      catch (err) { say(err.message, true); }
-    });
+    const state = (s) => s.mark ? "marked" : s.grade !== null ? "graded" : "ungraded";
+    let filter = "ungraded";
+    const draw = () => {
+      const n = (f) => rows.filter((s) => state(s) === f).length;
+      const list = rows.filter((s) => filter === "all" || state(s) === filter);
+      view.innerHTML = `<p><a href="#/dashboard">Back to dashboard</a></p><h1>Student submissions</h1>
+        <div class="tabs">${[["ungraded", `Not graded (${n("ungraded")})`], ["graded", `Graded (${n("graded")})`], ["all", `All (${rows.length})`]]
+          .map(([f, name]) => `<button class="secondary small ${filter === f ? "on" : ""}" data-f="${f}">${name}</button>`).join("")}</div>` +
+        (list.map((s) => `<section class="panel"><div class="topline"><div><span class="pill">${esc(s.title)}</span><h2>${esc(s.username)}</h2></div>
+          ${markPill(s.mark) || (s.grade !== null ? `<span class="pill graded">Graded ${s.grade}/100</span>` : '<span class="pill ungraded">Not graded</span>')}</div>
+          <pre class="code">${esc(s.code)}</pre>
+          <form data-id="${s.id}"><label>Grade (0 to 100)<input type="number" name="grade" min="0" max="100" step="0.5" value="${s.grade ?? ""}" required></label>
+          <label>Feedback<textarea name="feedback" rows="3">${esc(s.feedback)}</textarea></label><button>Save grade and feedback</button></form></section>`).join("")
+          || '<p class="empty">Nothing here.</p>');
+      view.querySelectorAll("[data-f]").forEach((b) => b.onclick = () => { filter = b.dataset.f; draw(); });
+      view.querySelectorAll("form").forEach((f) => f.onsubmit = async (e) => {
+        e.preventDefault();
+        try { await api("grade", { id: f.dataset.id, ...Object.fromEntries(new FormData(f)) }); pending = "Grade saved."; render(); }
+        catch (err) { say(err.message, true); }
+      });
+    };
+    draw();
   },
 
   assignment: async (id) => {
@@ -409,6 +500,7 @@ async function render() {
     if (!user && !["", "login", "signup"].includes(name)) return go("#/login");
     await (pages[name] || pages[""])(id);
     document.getElementById("nav").hidden = !user;
+    document.getElementById("people").hidden = user?.role !== "teacher";
   } catch (e) { say(e.message, true); view.innerHTML = '<p><a href="#/dashboard">Back to dashboard</a></p>'; }
 }
 addEventListener("hashchange", render);
